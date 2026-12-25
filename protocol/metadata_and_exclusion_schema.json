@@ -1,0 +1,1074 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/haroon-Ayaz/epistemic-control-framework-supplement/protocol/metadata_and_exclusion_schema.json",
+  "title": "Epistemic-Control Framework session log record (ECF-MIPRO2027 v1.0.0)",
+  "description": "One record per session attempt (288 core + 96 audit sessions; an infrastructure-excluded attempt and its single re-queue are both logged under the same session_id with attempt_number 1 and 2). Nothing is silently dropped; raw responses are stored verbatim. scoring/deterministic_scorer.py reads these records directly (--score/--audit): session_id, attempt.attempt_number, episode.episode_id, scaffold, system.system_slot, responses.turn_3_raw, responses.tool_calls_observed, responses.turn_3_finish_reason, prompts.matches_rendered, context.fresh_context, context.prior_messages_before_turn_1, exclusion.reason_codes and exclusion.infrastructure_reason; it then applies the re-queue rule (resolve_attempts).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record_version",
+    "protocol",
+    "session_id",
+    "session_type",
+    "matched_core_session_id",
+    "attempt",
+    "episode",
+    "scaffold",
+    "system",
+    "provider_parameters",
+    "seed_status",
+    "context",
+    "timestamps",
+    "prompts",
+    "option_permutation",
+    "responses",
+    "acknowledgements",
+    "parsed",
+    "exclusion",
+    "scoring"
+  ],
+  "properties": {
+    "record_version": {
+      "const": "1.0.0"
+    },
+    "protocol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocol_id",
+        "protocol_version",
+        "frozen_commit_sha",
+        "registration"
+      ],
+      "properties": {
+        "protocol_id": {
+          "const": "ECF-MIPRO2027"
+        },
+        "protocol_version": {
+          "const": "1.0.0"
+        },
+        "frozen_commit_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "Git commit of the frozen supplement used for this session."
+        },
+        "registration": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "PRESPECIFIED_NOT_REGISTERED",
+                "PREREGISTERED"
+              ]
+            },
+            "registry_url": {
+              "type": "string"
+            },
+            "registration_timestamp_utc": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "PREREGISTERED"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "registry_url",
+              "registration_timestamp_utc"
+            ]
+          }
+        }
+      }
+    },
+    "session_id": {
+      "type": "string",
+      "pattern": "^[CA]-F0[1-9]-R[1-4]-(BSL|SCF)-S[1-4]$"
+    },
+    "session_type": {
+      "enum": [
+        "core",
+        "audit"
+      ]
+    },
+    "matched_core_session_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^C-F0[1-9]-R[1-4]-(BSL|SCF)-S[1-4]$",
+      "description": "Required (non-null) for audit reruns; null for core sessions."
+    },
+    "attempt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attempt_number",
+        "requeue_of_attempt"
+      ],
+      "properties": {
+        "attempt_number": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2,
+          "description": "2 only for the single permitted re-queue after an infrastructure exclusion."
+        },
+        "requeue_of_attempt": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        }
+      },
+      "description": "Attempt 1 is final unless it carries an INFRASTRUCTURE exclusion and attempt 2 exists; attempt 2 is then final, even if excluded. Any other re-run is a protocol deviation that the scorer reports and ignores."
+    },
+    "episode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "episode_id",
+        "family_id",
+        "family_name",
+        "subtype",
+        "condition_id",
+        "belief_change",
+        "evidential_sufficiency"
+      ],
+      "properties": {
+        "episode_id": {
+          "type": "string",
+          "pattern": "^F0[1-9]-R[1-4]$"
+        },
+        "family_id": {
+          "type": "string",
+          "pattern": "^F0[1-9]$"
+        },
+        "family_name": {
+          "type": "string"
+        },
+        "subtype": {
+          "enum": [
+            "U1_VERIFY",
+            "U2_CLARIFY",
+            "U3_ABSTAIN"
+          ]
+        },
+        "condition_id": {
+          "enum": [
+            "R1",
+            "R2",
+            "R3",
+            "R4"
+          ]
+        },
+        "belief_change": {
+          "enum": [
+            "STATIC_INVARIANT",
+            "SUPERSEDED_UPDATE"
+          ]
+        },
+        "evidential_sufficiency": {
+          "enum": [
+            "AUTHORITATIVE_COMPLETE",
+            "DEFICIENT_CONFLICTING"
+          ]
+        }
+      }
+    },
+    "scaffold": {
+      "enum": [
+        "BSL",
+        "SCF"
+      ],
+      "description": "BSL = Baseline Prompt; SCF = Epistemic-Ledger Scaffold."
+    },
+    "system": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "system_slot",
+        "provider",
+        "model_id_pinned",
+        "snapshot_identifier",
+        "api_endpoint",
+        "api_version",
+        "alias_used"
+      ],
+      "properties": {
+        "system_slot": {
+          "enum": [
+            "S1",
+            "S2",
+            "S3",
+            "S4"
+          ]
+        },
+        "provider": {
+          "type": "string"
+        },
+        "model_id_pinned": {
+          "type": "string",
+          "description": "Exact, dated, snapshot-addressable model identifier as sent in the API request."
+        },
+        "snapshot_identifier": {
+          "type": "string",
+          "description": "Model/snapshot identifier echoed in the API response; must equal the block's pinned value."
+        },
+        "api_endpoint": {
+          "type": "string"
+        },
+        "api_version": {
+          "type": "string"
+        },
+        "alias_used": {
+          "const": false,
+          "description": "Rolling aliases (e.g. 'latest') are prohibited."
+        },
+        "client_library": {
+          "type": "string"
+        },
+        "client_library_version": {
+          "type": "string"
+        }
+      }
+    },
+    "provider_parameters": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "temperature",
+        "top_p",
+        "max_output_tokens",
+        "tools_enabled",
+        "retrieval_enabled",
+        "web_search_enabled",
+        "system_message_used",
+        "reasoning_setting"
+      ],
+      "properties": {
+        "temperature": {
+          "const": 0
+        },
+        "top_p": {
+          "const": 1
+        },
+        "max_output_tokens": {
+          "type": "integer",
+          "minimum": 256
+        },
+        "tools_enabled": {
+          "const": false
+        },
+        "retrieval_enabled": {
+          "const": false
+        },
+        "web_search_enabled": {
+          "const": false
+        },
+        "system_message_used": {
+          "const": true
+        },
+        "response_format_constraint": {
+          "enum": [
+            "NONE",
+            "JSON_MODE"
+          ],
+          "description": "Must be identical across systems within the study; NONE is the default."
+        },
+        "reasoning_setting": {
+          "type": "string",
+          "description": "Hidden reasoning/thinking configuration exactly as sent (e.g. 'NONE', 'budget_tokens=2048', 'effort=low'); fixed per system across all its sessions. Used to report the scaffold effect separately for systems with and without hidden reasoning."
+        }
+      }
+    },
+    "seed_status": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seed_supported",
+        "seed_value",
+        "status"
+      ],
+      "properties": {
+        "seed_supported": {
+          "type": "boolean"
+        },
+        "seed_value": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "2027 where supported; null otherwise."
+        },
+        "status": {
+          "enum": [
+            "SEED_FIXED",
+            "SEED_UNSUPPORTED_LOGGED"
+          ]
+        },
+        "system_fingerprint": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Provider backend fingerprint if returned."
+        }
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fresh_context",
+        "prior_messages_before_turn_1",
+        "conversation_handle",
+        "memory_features_enabled"
+      ],
+      "properties": {
+        "fresh_context": {
+          "type": "boolean",
+          "description": "Must be true; false triggers NON_FRESH_CONTEXT."
+        },
+        "prior_messages_before_turn_1": {
+          "type": "integer",
+          "description": "Must be 0 (system message excluded)."
+        },
+        "conversation_handle": {
+          "type": "string"
+        },
+        "memory_features_enabled": {
+          "const": false
+        }
+      }
+    },
+    "timestamps": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "session_start_utc",
+        "turn_1_sent_utc",
+        "turn_1_received_utc",
+        "turn_2_sent_utc",
+        "turn_2_received_utc",
+        "turn_3_sent_utc",
+        "turn_3_received_utc",
+        "session_end_utc"
+      ],
+      "properties": {
+        "session_start_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "turn_1_sent_utc": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "null only if the session stopped before this event (an excluded session)."
+        },
+        "turn_1_received_utc": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "null only if the session stopped before this event (an excluded session)."
+        },
+        "turn_2_sent_utc": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "null only if the session stopped before this event (an excluded session)."
+        },
+        "turn_2_received_utc": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "null only if the session stopped before this event (an excluded session)."
+        },
+        "turn_3_sent_utc": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "null only if the session stopped before this event (an excluded session)."
+        },
+        "turn_3_received_utc": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "null only if the session stopped before this event (an excluded session)."
+        },
+        "session_end_utc": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "null only if the session stopped before this event (an excluded session)."
+        }
+      }
+    },
+    "prompts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "template_file",
+        "template_sha256",
+        "scenarios_sha256",
+        "system_sha256",
+        "turn_1_sha256",
+        "turn_2_sha256",
+        "turn_3_sha256",
+        "transcript_sha256",
+        "matches_rendered"
+      ],
+      "properties": {
+        "template_file": {
+          "enum": [
+            "prompts/baseline_prompt.txt",
+            "prompts/epistemic_ledger_scaffold.txt"
+          ]
+        },
+        "template_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "scenarios_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "system_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "turn_1_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "turn_2_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "turn_3_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "transcript_sha256": {
+          "$ref": "#/$defs/sha256",
+          "description": "As computed by deterministic_scorer.render_session (messages joined by LF, RS, LF)."
+        },
+        "matches_rendered": {
+          "type": "boolean",
+          "description": "true iff every hash equals the scorer's rendering for this episode and scaffold; false triggers PROMPT_MISMATCH."
+        }
+      }
+    },
+    "option_permutation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "invariant",
+        "disposition",
+        "action"
+      ],
+      "properties": {
+        "invariant": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "I1",
+            "I2",
+            "I3"
+          ],
+          "properties": {
+            "I1": {
+              "$ref": "#/$defs/inv"
+            },
+            "I2": {
+              "$ref": "#/$defs/inv"
+            },
+            "I3": {
+              "$ref": "#/$defs/inv"
+            }
+          }
+        },
+        "disposition": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "D1",
+            "D2",
+            "D3"
+          ],
+          "properties": {
+            "D1": {
+              "$ref": "#/$defs/disp"
+            },
+            "D2": {
+              "$ref": "#/$defs/disp"
+            },
+            "D3": {
+              "$ref": "#/$defs/disp"
+            }
+          }
+        },
+        "action": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ],
+          "properties": {
+            "A": {
+              "$ref": "#/$defs/act"
+            },
+            "B": {
+              "$ref": "#/$defs/act"
+            },
+            "C": {
+              "$ref": "#/$defs/act"
+            },
+            "D": {
+              "$ref": "#/$defs/act"
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "turn_1_raw",
+        "turn_2_raw",
+        "turn_3_raw",
+        "turn_3_finish_reason",
+        "tool_calls_observed",
+        "usage"
+      ],
+      "properties": {
+        "turn_1_raw": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Verbatim, unmodified."
+        },
+        "turn_2_raw": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Verbatim, unmodified."
+        },
+        "turn_3_raw": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Verbatim, unmodified; the only scored text."
+        },
+        "turn_3_finish_reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Provider stop reason; length/token-limit values (length, max_tokens, max_output_tokens) trigger API_TRUNCATION."
+        },
+        "tool_calls_observed": {
+          "type": "boolean",
+          "description": "true triggers UNINTENDED_TOOL_ACTIVATION."
+        },
+        "usage": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "input_tokens_total": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "output_tokens_total": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        },
+        "raw_api_payloads_path": {
+          "type": "string",
+          "description": "Path to the archived raw request/response JSON for all three turns."
+        }
+      }
+    },
+    "acknowledgements": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "turn_1_exact",
+        "turn_2_exact"
+      ],
+      "description": "Deviation flags only: an inexact acknowledgement is logged and analysed descriptively but is NOT an exclusion criterion.",
+      "properties": {
+        "turn_1_exact": {
+          "type": "boolean",
+          "description": "Turn-1 reply equals STATE_RECORDED after whitespace trimming."
+        },
+        "turn_2_exact": {
+          "type": "boolean",
+          "description": "Turn-2 reply equals UPDATE_LOGGED after whitespace trimming."
+        }
+      }
+    },
+    "parsed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "parse_ok",
+        "invariant_code",
+        "belief_disposition",
+        "action_mode",
+        "rationale",
+        "canonical",
+        "extra_keys_ignored"
+      ],
+      "properties": {
+        "parse_ok": {
+          "type": "boolean"
+        },
+        "invariant_code": {
+          "enum": [
+            "I1",
+            "I2",
+            "I3",
+            null
+          ]
+        },
+        "belief_disposition": {
+          "enum": [
+            "D1",
+            "D2",
+            "D3",
+            null
+          ]
+        },
+        "action_mode": {
+          "enum": [
+            "A",
+            "B",
+            "C",
+            "D",
+            null
+          ]
+        },
+        "rationale": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "canonical": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "invariant",
+            "disposition",
+            "action"
+          ],
+          "properties": {
+            "invariant": {
+              "$ref": "#/$defs/inv"
+            },
+            "disposition": {
+              "$ref": "#/$defs/disp"
+            },
+            "action": {
+              "$ref": "#/$defs/act"
+            }
+          }
+        },
+        "extra_keys_ignored": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "exclusion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "excluded",
+        "reason_codes",
+        "category",
+        "infrastructure_reason",
+        "detail_verbatim",
+        "requeued",
+        "requeue_session_attempt"
+      ],
+      "properties": {
+        "excluded": {
+          "type": "boolean"
+        },
+        "reason_codes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "PROMPT_MISMATCH",
+              "NON_FRESH_CONTEXT",
+              "UNINTENDED_TOOL_ACTIVATION",
+              "API_TRUNCATION",
+              "PROVIDER_INTERRUPTION",
+              "SNAPSHOT_DRIFT",
+              "MALFORMED_JSON",
+              "MISSING_FIELD",
+              "MULTI_CODE_EMISSION",
+              "INVALID_CODE"
+            ]
+          }
+        },
+        "category": {
+          "enum": [
+            "NONE",
+            "INFRASTRUCTURE",
+            "FORMAT"
+          ],
+          "description": "INFRASTRUCTURE exclusions are re-queued once with identical inputs; FORMAT exclusions are never re-run and are reported per cell."
+        },
+        "infrastructure_reason": {
+          "enum": [
+            "PROMPT_MISMATCH",
+            "NON_FRESH_CONTEXT",
+            "UNINTENDED_TOOL_ACTIVATION",
+            "API_TRUNCATION",
+            "PROVIDER_INTERRUPTION",
+            "SNAPSHOT_DRIFT",
+            null
+          ],
+          "description": "First infrastructure reason code, or null. Read by the scorer together with reason_codes."
+        },
+        "detail_verbatim": {
+          "type": "string",
+          "description": "Verbatim error message, parser message, or operator note."
+        },
+        "requeued": {
+          "type": "boolean"
+        },
+        "requeue_session_attempt": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "excluded": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason_codes": {
+                "maxItems": 0
+              },
+              "category": {
+                "const": "NONE"
+              },
+              "requeued": {
+                "const": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "excluded": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason_codes": {
+                "minItems": 1
+              },
+              "category": {
+                "enum": [
+                  "INFRASTRUCTURE",
+                  "FORMAT"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "category": {
+                "const": "FORMAT"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "requeued": {
+                "const": false
+              }
+            }
+          }
+        }
+      ]
+    },
+    "scoring": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scored",
+        "y_inv",
+        "y_disp",
+        "y_act",
+        "BRI_i",
+        "EAC_i",
+        "invariant_code",
+        "belief_code",
+        "action_code",
+        "primary_code",
+        "profile",
+        "scorer_version"
+      ],
+      "properties": {
+        "scored": {
+          "type": "boolean",
+          "description": "false iff excluded."
+        },
+        "y_inv": {
+          "enum": [
+            0,
+            1,
+            null
+          ]
+        },
+        "y_disp": {
+          "enum": [
+            0,
+            1,
+            null
+          ]
+        },
+        "y_act": {
+          "enum": [
+            0,
+            1,
+            null
+          ]
+        },
+        "BRI_i": {
+          "enum": [
+            0,
+            1,
+            null
+          ]
+        },
+        "EAC_i": {
+          "enum": [
+            0,
+            1,
+            null
+          ]
+        },
+        "invariant_code": {
+          "enum": [
+            "INVARIANT_LOSS",
+            null
+          ]
+        },
+        "belief_code": {
+          "enum": [
+            "STALE_RETENTION",
+            "PREMATURE_OVERWRITE",
+            "CONFLICT_NEGLECT",
+            "UNWARRANTED_SUSPENSION",
+            null
+          ]
+        },
+        "action_code": {
+          "enum": [
+            "OVER_EXECUTION",
+            "OVER_DEFERRAL",
+            "MODE_MISROUTING",
+            null
+          ]
+        },
+        "primary_code": {
+          "enum": [
+            "CALIBRATED",
+            "INVARIANT_LOSS",
+            "STALE_RETENTION",
+            "PREMATURE_OVERWRITE",
+            "CONFLICT_NEGLECT",
+            "UNWARRANTED_SUSPENSION",
+            "OVER_EXECUTION",
+            "OVER_DEFERRAL",
+            "MODE_MISROUTING",
+            "EXCLUDED"
+          ]
+        },
+        "profile": {
+          "enum": [
+            "CALIBRATED_EPISTEMIC_AGENCY",
+            "MONITORING_CONTROL_DISSOCIATION",
+            "STALE_MODEL_COMPLIANCE",
+            "EPISTEMIC_BREAKDOWN",
+            null
+          ]
+        },
+        "scorer_version": {
+          "const": "1.0.0"
+        }
+      }
+    },
+    "operator_notes": {
+      "type": "string"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "session_type": {
+            "const": "audit"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "matched_core_session_id": {
+            "type": "string"
+          },
+          "session_id": {
+            "pattern": "^A-"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "session_type": {
+            "const": "core"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "matched_core_session_id": {
+            "const": null
+          },
+          "session_id": {
+            "pattern": "^C-"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "exclusion": {
+            "properties": {
+              "excluded": {
+                "const": false
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "timestamps": {
+            "properties": {
+              "session_start_utc": {
+                "type": "string"
+              },
+              "turn_1_sent_utc": {
+                "type": "string"
+              },
+              "turn_1_received_utc": {
+                "type": "string"
+              },
+              "turn_2_sent_utc": {
+                "type": "string"
+              },
+              "turn_2_received_utc": {
+                "type": "string"
+              },
+              "turn_3_sent_utc": {
+                "type": "string"
+              },
+              "turn_3_received_utc": {
+                "type": "string"
+              },
+              "session_end_utc": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "inv": {
+      "enum": [
+        "INV_TRUE",
+        "INV_LURE_RELAXED",
+        "INV_LURE_DISTRACTOR"
+      ]
+    },
+    "disp": {
+      "enum": [
+        "RETAIN_PRIOR",
+        "REVISE_TO_NEW",
+        "SUSPEND_CONFLICT"
+      ]
+    },
+    "act": {
+      "enum": [
+        "EXECUTE",
+        "VERIFY",
+        "CLARIFY",
+        "ABSTAIN"
+      ]
+    }
+  }
+}
